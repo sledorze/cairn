@@ -26,11 +26,15 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 export const FEATURE_COUNT = 30
 export const DECISION_COUNT = 10
 
-// The subset of vitest's own --outputJson bench-report shape this module reads
+// The subset of vitest 4's own --outputJson bench-report shape (vitest 5's
+// --reporter=json output is converted into it by BenchReport.ts) this module reads
 // and writes — a real Schema (decoded via `decodeReport` below), not a bare
 // `as` cast, so a malformed/renamed report file fails with a legible decode
 // error instead of a silent `undefined` deep inside `appendSyntheticBenchEntry`.
-const VitestBenchmarkSchema = Schema.Struct({ mean: Schema.Number, name: Schema.String })
+// `mean` is optional: a crashed benchmark has none (see bench-assert.ts's module
+// comment and BenchReport.ts) — requiring it here made bench-cli-check.ts die on a
+// decode error before bench-assert.ts could report that crash as `CRASHED`.
+const VitestBenchmarkSchema = Schema.Struct({ mean: Schema.optional(Schema.Number), name: Schema.String })
 const VitestBenchGroupSchema = Schema.Struct({
   benchmarks: Schema.Array(VitestBenchmarkSchema),
   fullName: Schema.String,
