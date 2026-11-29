@@ -122,6 +122,7 @@
         "src/program/summaries/CheckDeletions.unit.test.ts",
         "src/program/summaries/CheckDeletions.integration.test.ts",
         "src/program/summaries/CheckSummaries.unit.test.ts",
+        "src/program/summaries/CheckSummaries.legacyStamps.integration.test.ts",
         "src/program/summaries/CheckSummaries.integration.test.ts",
         "src/program/structure/CheckFreshness.unit.test.ts",
         "src/program/structure/CheckFreshness.plugin.unit.test.ts",

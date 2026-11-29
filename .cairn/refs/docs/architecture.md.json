@@ -1,7 +1,7 @@
 {
   "refs": [
     {
-      "hash": "96cb734e0c464233e663f02422d448cdd437807cc60f095f45ecd97f3357322c",
+      "hash": "6a5464297c9bdde0133dcdce7d3a40292785c31dd9693ebe47bfc149539849cb",
       "target": "../src/core/summaries/DocSummaries.ts"
     },
     {
@@ -9,7 +9,7 @@
       "target": "../src/core/summaries/StampStore.ts"
     },
     {
-      "hash": "8d6b6fba2df9f136bb630f8e80a9beafa18e09c0017601dbe8de8130bc0ce897",
+      "hash": "9fc3559c428ccdbd0f960799867f726091369038ae67c8ecc86e7591a0f32859",
       "target": "../src/core/summaries/SummaryTree.ts"
     },
     {

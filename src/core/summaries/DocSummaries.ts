@@ -57,9 +57,15 @@ export const DEFAULT_THRESHOLD_LINES = 30
 
 const HASH_RE = /<!--\s*source-sha256:\s*([a-f0-9]{64})\s*-->/
 
-/** Every consecutive legacy stamp at the very start of a summary, each with the
- * blank line(s) after it — see `stripSourceHash`. */
-const LEADING_HASHES_RE = /^(?:\s*<!--\s*source-sha256:\s*[a-f0-9]{64}\s*-->)+\n*/
+/** The top of a summary, where cairn ever wrote a legacy stamp: an optional BOM (1), an
+ * optional YAML front matter block (2) — a stamp cairn prepended above front matter
+ * broke it, so people moved it just below, and `withSourceHash`'s replace-in-place then
+ * kept rewriting it there — then one or more consecutive stamps, each on its own line,
+ * separated only by line breaks (3), and the line break(s) after them. No other
+ * whitespace: an indented (code block) stamp isn't one cairn wrote. See
+ * `stripSourceHash`. */
+const LEADING_STAMPS_RE =
+  /^(\uFEFF?)((?:---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n)?)((?:(?:\r?\n)*<!--\s*source-sha256:\s*[a-f0-9]{64}\s*-->[ \t]*)+)(?:\r?\n)*/
 
 /** Count lines, ignoring a single trailing newline. */
 export const countLines = (content: string): number => {
@@ -120,15 +126,26 @@ export const withSourceHash = (summaryContent: string, hash: string): string => 
  * hash goes to its `.cairn/**` sidecar instead. A no-op (returns `summaryContent`
  * unchanged) when no stamp is at the top.
  *
- * Only the TOP, where cairn ever wrote one (`withSourceHash` prepends; its
- * replace-in-place kept that spot) — scoped by position, not by pattern, because a
- * summary's own prose can quote a real-looking stamp (one summarising a doc about
- * this format), and this write must never touch authored text (AGENTS.md,
- * content-mutation safety). Every consecutive stamp there goes, not just the first
- * (issue #157: a merge that kept both sides' line-1 stamps used to leave the second
- * behind); a stamp further down is left alone as prose.
+ * Only the TOP (see `LEADING_STAMPS_RE`: after any BOM and YAML front matter, both
+ * kept) — scoped by position, not by pattern alone, because a summary's own prose can
+ * quote a real-looking stamp (one summarising a doc about this format), and this write
+ * must never touch authored text (AGENTS.md, content-mutation safety). Every
+ * consecutive stamp there goes, not just the first (issue #157: a merge that kept both
+ * sides' line-1 stamps used to leave the second behind); a stamp further down is left
+ * alone as prose.
  */
-export const stripSourceHash = (summaryContent: string): string => summaryContent.replace(LEADING_HASHES_RE, '')
+export const stripSourceHash = (summaryContent: string): string => {
+  const top = LEADING_STAMPS_RE.exec(summaryContent)
+  return top === null ? summaryContent : `${top[1]}${top[2]}${summaryContent.slice(top[0].length)}`
+}
+
+/** The hash in the first legacy stamp at the top of a summary — exactly the stamp(s)
+ * `stripSourceHash` removes — or null. What the softer "legacy inline stamp (format
+ * migration)" report keys on, so it only ever names a stamp `--stamp` will clear. */
+export const extractLeadingSourceHash = (summaryContent: string): string | null => {
+  const stamps = LEADING_STAMPS_RE.exec(summaryContent)?.[3]
+  return stamps === undefined ? null : extractSourceHash(stamps)
+}
 
 /** Classify a summary: missing, stale (hash absent or mismatched) or ok. */
 export const classifySummary = ({ recordedHash, sourceHash, summaryExists }: ClassifyArgs): SummaryStatus => {

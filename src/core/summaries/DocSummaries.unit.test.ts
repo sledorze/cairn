@@ -4,6 +4,7 @@ import { hashContent } from '../hashing.ts'
 import {
   classifySummary,
   countLines,
+  extractLeadingSourceHash,
   extractSourceHash,
   isSummaryFile,
   needsSummary,
@@ -110,7 +111,34 @@ describe('stripSourceHash() (migration off the legacy in-content stamp, S7)', ()
   })
 
   it('removes a top stamp preceded by blank lines, as before', () => {
-    expect(stripSourceHash(`\n\n${sourceHashTag('a'.repeat(64))}\n\n# r`)).toBe('# r')
+    const tag = sourceHashTag('a'.repeat(64))
+    expect(stripSourceHash(`\n\n${tag}\n\n# r`)).toBe('# r')
+  })
+
+  // Review of #157: old cairn's replace-in-place kept rewriting a stamp wherever it sat,
+  // and one prepended above front matter broke it — so stamps just below it are real.
+  it('removes stamps just below YAML front matter, keeping the front matter', () => {
+    const tag = sourceHashTag('a'.repeat(64))
+    expect(stripSourceHash(`---\ntitle: A\n---\n${tag}\n\n# A\n`)).toBe('---\ntitle: A\n---\n# A\n')
+    expect(extractLeadingSourceHash(`---\ntitle: A\n---\n${tag}\n# A\n`)).toBe('a'.repeat(64))
+  })
+
+  it('keeps a BOM and consumes CRLF line breaks', () => {
+    const tag = sourceHashTag('a'.repeat(64))
+    expect(stripSourceHash(`\uFEFF${tag}\r\n\r\n# S\r\n`)).toBe('\uFEFF# S\r\n')
+    expect(stripSourceHash(`${tag}\r\n${tag}\r\n\r\n# S`)).toBe('# S')
+  })
+
+  it('leaves an indented (code block) stamp at the top alone, and detection agrees', () => {
+    const indented = `    ${sourceHashTag('a'.repeat(64))}\n\n# S\n`
+    expect(stripSourceHash(indented)).toBe(indented)
+    expect(extractLeadingSourceHash(indented)).toBeNull()
+  })
+
+  it('detects only what it strips: a stamp below the top is not a legacy stamp', () => {
+    const prose = `# Format\n\n${sourceHashTag('c'.repeat(64))}\n`
+    expect(extractSourceHash(prose)).toBe('c'.repeat(64))
+    expect(extractLeadingSourceHash(prose)).toBeNull()
   })
 
   // The write runs on every summary on every `--stamp`: a stamp-shaped example in the
@@ -118,7 +146,8 @@ describe('stripSourceHash() (migration off the legacy in-content stamp, S7)', ()
   it('leaves a stamp-shaped line below the top untouched, with or without a real top stamp', () => {
     const prose = `# Format\n\nThe old stamp looked like:\n\n${sourceHashTag('c'.repeat(64))}\n`
     expect(stripSourceHash(prose)).toBe(prose)
-    expect(stripSourceHash(`${sourceHashTag('a'.repeat(64))}\n\n${prose}`)).toBe(prose)
+    const topTag = sourceHashTag('a'.repeat(64))
+    expect(stripSourceHash(`${topTag}\n\n${prose}`)).toBe(prose)
   })
 })
 
