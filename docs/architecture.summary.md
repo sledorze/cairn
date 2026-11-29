@@ -107,6 +107,10 @@ Separation of concerns: pure decisions, IO at the edges.
   name; exhaustive flag-COMBINATION coverage still isn't attempted), `init/`.
 - **`testSupport/`** (test-only, excluded from the published build): real-temp-directory
   fixture helper shared by `*.integration.test.ts` files — not a runtime layer.
+- **`devTools/`** (dev-only perf-gate cores, in `src/` just for test coverage):
+  `BenchCliCheck.ts` (times a real `check` run) and `BenchReport.ts` (converts vitest 5
+  `--reporter=json` bench output to the shape `bench-assert.ts` compares, keeping vitest
+  4's names and crashed benchmarks) — not a runtime layer either.
 - **Content hash, not mtime, tracked outside your docs**: git drops mtimes, so
   time-based checks pass on stale docs after a clone; the hash lives in a hidden
   `.cairn/**` sidecar, never inside the summary's own content, so recompute-and-compare

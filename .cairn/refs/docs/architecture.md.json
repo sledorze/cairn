@@ -181,8 +181,12 @@
       "target": "../src/index.ts"
     },
     {
-      "hash": "fdb6917d37b6f6646d58207750acd183a297ed67592a548c8511c94d55aaa24e",
+      "hash": "ada7027e04e8da80ad1a7672d0eb8d04ba4fb8cf10f7c0aae97841ec55583f46",
       "target": "../src/devTools/BenchCliCheck.ts"
+    },
+    {
+      "hash": "d94659155402c58610b67bd803231e9ac2c6b0e21104d4a6bb59ebba3c2a9a83",
+      "target": "../src/devTools/BenchReport.ts"
     }
   ]
 }

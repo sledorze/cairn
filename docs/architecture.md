@@ -351,7 +351,12 @@ just infrastructure the `*.integration.test.ts` files share. Likewise
 Effect-based core behind `scripts/bench-cli-check.ts` (the perf-regression
 gate `bench-guard.sh` runs; see this repo's own "Shipping one iteration well"
 guidance), kept in `src/` only so it gets real unit/integration test coverage
-like everything else, not because it's a fifth runtime layer either.
+like everything else, not because it's a fifth runtime layer either. Same for
+[`devTools/BenchReport.ts`](../src/devTools/BenchReport.ts), the core behind
+`scripts/bench-normalize.ts`: it converts vitest 5's `--reporter=json` bench
+output (vitest 5 dropped `--outputJson`) into the report shape `bench-assert.ts`
+compares, reproducing vitest 4's benchmark names so a comparison across that
+boundary still matches, and keeping a crashed benchmark as a mean-less entry.
 
 ## Why content hashes, not mtimes
 
