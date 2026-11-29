@@ -783,6 +783,38 @@ A missing, stale, or broken summary exits non-zero and blocks the merge. Because
 is content-hashed rather than mtime-based, the result is identical to what you saw locally —
 no false greens after checkout.
 
+### `.cairn/` in git: diff noise and merge conflicts
+
+`.cairn/` holds one small JSON file per summary, all written by the tool, never by hand. Two
+lines keep them out of the way:
+
+```gitignore
+# .prettierignore — your formatter has nothing to fix in them, and cairn reads values, not formatting
+.cairn/
+```
+
+```gitattributes
+# .gitattributes — GitHub collapses these in pull-request diffs by default
+.cairn/** linguist-generated=true
+```
+
+**A merge conflict in a `.cairn/` file: don't hand-merge the hashes.** Neither side's hash
+describes the merged tree. Take either side, then review the summaries the conflict belongs
+to against BOTH sides' doc changes. Then run your stamp command and `cairn check`:
+
+```sh
+git checkout --theirs .cairn/   # or --ours — either; the next stamp overwrites it
+# …review the affected summaries, then:
+npx cairn check --summaries-only --stamp
+npx cairn check
+git add .cairn/                 # marks the conflict resolved; finish the merge or rebase
+```
+
+Picking a side can't pass silently: until you re-stamp, `cairn check` reports the affected
+summary as stale, because the hash you kept doesn't match the merged content. The step that
+needs care is the review. A re-stamp affirms whatever the summaries currently say, so read
+them first.
+
 ## Credits
 
 Built on [Effect](https://effect.website).
