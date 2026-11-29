@@ -37,3 +37,8 @@ jobs:
         with:
           fetch-depth: 0
       - run: ./scripts/check-changeset.sh "origin/${{ github.base_ref }}"
+      # Issue #187: a PR that bumps package.json's version (the changesets bot's
+      # "Version Packages" PR) can't merge while the version it replaces is
+      # unpublished — merging would make that version permanently unpublishable.
+      # Here, not its own job, so it rides on this already-required check.
+      - run: ./scripts/check-published-before-bump.sh "origin/${{ github.base_ref }}"
