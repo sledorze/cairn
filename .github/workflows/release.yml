@@ -60,6 +60,14 @@ jobs:
           # introduces a SECOND, competing auth-config source, never a needed one.
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      # Issue #187: with changesets pending, the action below opens/updates a
+      # "Version Packages" PR bumping package.json — refuse to write that PR while
+      # the current version is unpublished, or merging it would strand that version
+      # for good. With nothing pending (the publish path, including a re-run of a
+      # failed publish) this is a no-op. Here, not only in CI's changeset-check,
+      # because the bot's PR gets no CI until it's closed and reopened (see the
+      # GITHUB_TOKEN note below).
+      - run: ./scripts/check-published-before-bump.sh --pending-changesets
       # Pinned to the exact tag, not a floating major (`@v1`/`@v2`): confirmed directly
       # against the action repo's real tags — it has no floating major tag at all, only
       # exact versions (v1.0.0..v1.9.0 stable, v2.0.0-next.* prereleases, now also a
