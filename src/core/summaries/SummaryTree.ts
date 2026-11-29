@@ -30,7 +30,7 @@ import { extractLinks, isCheckableTarget, stripAnchor, stripCode } from '../link
 import { hashContent } from '../hashing.ts'
 import { isIgnored, isInScope } from '../paths.ts'
 import type { Naming, SummaryStatus } from './DocSummaries.ts'
-import { countLines, DEFAULT_NAMING, extractSourceHash, isSummaryFile, summaryPathFor } from './DocSummaries.ts'
+import { countLines, DEFAULT_NAMING, extractLeadingSourceHash, isSummaryFile, summaryPathFor } from './DocSummaries.ts'
 
 // POSIX path semantics so the plan is identical on every OS (inputs normalised
 // to `/` at the IO boundary).
@@ -45,7 +45,7 @@ export interface PlanNode {
   readonly kind: 'dir' | 'file'
   /** True when the summary's OWN content still carries the legacy in-content
    * `<!-- source-sha256: ... -->` stamp (pre-sidecar format, see
-   * DocSummaries.ts's `extractSourceHash`). Only ever true for a `stale`
+   * DocSummaries.ts's `extractLeadingSourceHash`, the top-of-file stamp `--stamp` strips). Only ever true for a `stale`
    * node whose source is otherwise unchanged — an ordinary `--stamp` (or the
    * explicit `--migrate-stamps` alias) self-heals it in one pass. Reporting
    * uses this to distinguish a genuine content drift from a one-time format
@@ -116,7 +116,8 @@ const statusOf = (exists: boolean, recorded: string | null, expected: string): S
 
 /**
  * True only for a `stale` node whose summary content still carries the
- * legacy in-content stamp (see DocSummaries.ts's `extractSourceHash`) AND
+ * legacy in-content stamp at its top — the one `--stamp` strips (see DocSummaries.ts's
+ * `extractLeadingSourceHash`) — AND
  * that stamp's embedded hash matches the node's CURRENT `expectedHash` —
  * i.e. the source is unchanged since the legacy stamp was written; the only
  * thing missing is the `.cairn/**` sidecar entry (a one-time format
@@ -129,7 +130,7 @@ const statusOf = (exists: boolean, recorded: string | null, expected: string): S
  * `todo`, is what `--json` serialises).
  */
 const hasLegacyStamp = (status: SummaryStatus, content: string, expectedHash: string): boolean =>
-  status === 'stale' && extractSourceHash(content) === expectedHash
+  status === 'stale' && extractLeadingSourceHash(content) === expectedHash
 
 export interface NodeHashArgs {
   readonly files: ReadonlyMap<string, string>

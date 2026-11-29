@@ -168,13 +168,30 @@ describe('planSummaries() — stamp/source lifecycle (S2, S3, S4)', () => {
     // and that tag's embedded hash matches the source's CURRENT hash: the
     // source hasn't changed since the tag was written, only the sidecar
     // entry is missing — a pure format migration.
+    // At the top: where the old format put it ("each summary's first line is" the
+    // stamp, per that era's docs) and the only place `--stamp` strips one from.
     const legacyTagged = new Map(files).set(
       '/r/docs/a.summary.md',
-      `${freshFileSummary}\n\n<!-- source-sha256: ${hashContent(big)} -->`,
+      `<!-- source-sha256: ${hashContent(big)} -->\n\n${freshFileSummary}`,
     )
     const plan = planSummaries({ files: legacyTagged, roots: ['/r/docs'], thresholdLines: 30 })
     const node = plan.nodes.find((n) => n.path === '/r/docs/a.summary.md')
     expect(node?.legacyStamp).toBeTruthy()
+    expect(node?.status).toBe('stale')
+  })
+
+  // Review of #157: the softer message says "an ordinary --stamp self-heals it", so it
+  // must only name a stamp --stamp actually strips — never one further down the prose.
+  it('does not flag legacyStamp for a matching stamp below the top, which --stamp leaves alone', () => {
+    const files = tree()
+    const tagBelow = new Map(files).set(
+      '/r/docs/a.summary.md',
+      `${freshFileSummary}\n\n<!-- source-sha256: ${hashContent(big)} -->`,
+    )
+    const node = planSummaries({ files: tagBelow, roots: ['/r/docs'], thresholdLines: 30 }).nodes.find(
+      (n) => n.path === '/r/docs/a.summary.md',
+    )
+    expect(node?.legacyStamp).toBeFalsy()
     expect(node?.status).toBe('stale')
   })
 
