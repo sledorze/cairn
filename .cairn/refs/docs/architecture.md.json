@@ -37,7 +37,7 @@
       "target": "../src/core/links/DeclaredRefs.ts"
     },
     {
-      "hash": "03510f8f668a58099145aab5285c94c42cfcac192a2fd26d157d9e56e748ab91",
+      "hash": "eee3f74e614e6a17ee4751db71f22967c3c69bce85ba37b60909da41b96d22b2",
       "target": "../src/core/links/ProseRefs.ts"
     },
     {
@@ -73,7 +73,7 @@
       "target": "../src/core/hashing.ts"
     },
     {
-      "hash": "d2fb651a2c9f94e3c699f2869a78afdcde3c261b00b5a461c1c6fcc390df1f98",
+      "hash": "e52f2a235b2ac82bd7ae5c7950d5f909bf6cb83038c677fdeba513ac62fbc487",
       "target": "../src/core/glob.ts"
     },
     {

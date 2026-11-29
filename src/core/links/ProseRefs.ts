@@ -46,7 +46,7 @@ const LINK_TEXT_RE = /!?\[([^\]]{0,2000})\]\([^)\s]{1,2000}(?:\s+"[^"]{0,2000}")
  * at the source, the same masking discipline `maskFencedCode` already uses.
  */
 const maskLinkText = (masked: string): string =>
-  masked.replace(LINK_TEXT_RE, (whole: string, text: string) => {
+  masked.replaceAll(LINK_TEXT_RE, (whole: string, text: string) => {
     // `text` (the regex's one capture group) starts immediately after the
     // `[` — reliable even when `text` is empty or repeats elsewhere in
     // `whole`, unlike an `indexOf(text)` search would be.
