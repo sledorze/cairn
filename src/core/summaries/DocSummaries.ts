@@ -57,6 +57,10 @@ export const DEFAULT_THRESHOLD_LINES = 30
 
 const HASH_RE = /<!--\s*source-sha256:\s*([a-f0-9]{64})\s*-->/
 
+/** Every consecutive legacy stamp at the very start of a summary, each with the
+ * blank line(s) after it — see `stripSourceHash`. */
+const LEADING_HASHES_RE = /^(?:\s*<!--\s*source-sha256:\s*[a-f0-9]{64}\s*-->)+\n*/
+
 /** Count lines, ignoring a single trailing newline. */
 export const countLines = (content: string): number => {
   const lines = content.split('\n')
@@ -110,18 +114,21 @@ export const withSourceHash = (summaryContent: string, hash: string): string => 
 }
 
 /**
- * Remove a legacy in-content stamp (and the blank line `withSourceHash` used to
- * insert after it), leaving pure authored prose. The one-time migration step:
- * `--migrate-stamps` calls this on every summary that still carries the old
- * comment, before writing the hash to its `.cairn/**` sidecar instead. A no-op
- * (returns `summaryContent` unchanged) when no stamp is present.
+ * Remove the legacy in-content stamp(s) at the top of a summary (and the blank
+ * line `withSourceHash` used to insert after each), leaving pure authored prose.
+ * Runs on every summary on every `--stamp` (and `--migrate-stamps`), before the
+ * hash goes to its `.cairn/**` sidecar instead. A no-op (returns `summaryContent`
+ * unchanged) when no stamp is at the top.
+ *
+ * Only the TOP, where cairn ever wrote one (`withSourceHash` prepends; its
+ * replace-in-place kept that spot) — scoped by position, not by pattern, because a
+ * summary's own prose can quote a real-looking stamp (one summarising a doc about
+ * this format), and this write must never touch authored text (AGENTS.md,
+ * content-mutation safety). Every consecutive stamp there goes, not just the first
+ * (issue #157: a merge that kept both sides' line-1 stamps used to leave the second
+ * behind); a stamp further down is left alone as prose.
  */
-export const stripSourceHash = (summaryContent: string): string => {
-  if (!HASH_RE.test(summaryContent)) {
-    return summaryContent
-  }
-  return summaryContent.replace(HASH_RE, '').replace(/^\n+/, '')
-}
+export const stripSourceHash = (summaryContent: string): string => summaryContent.replace(LEADING_HASHES_RE, '')
 
 /** Classify a summary: missing, stale (hash absent or mismatched) or ok. */
 export const classifySummary = ({ recordedHash, sourceHash, summaryExists }: ClassifyArgs): SummaryStatus => {

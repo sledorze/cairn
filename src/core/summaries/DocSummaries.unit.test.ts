@@ -102,6 +102,24 @@ describe('stripSourceHash() (migration off the legacy in-content stamp, S7)', ()
     const stampOnly = sourceHashTag('a'.repeat(64))
     expect(stripSourceHash(stampOnly)).toBe('')
   })
+
+  // Issue #157: a merge that kept both sides' line-1 stamp left the second behind.
+  it('removes every consecutive stamp at the top, not just the first', () => {
+    const doubled = `${sourceHashTag('1'.repeat(64))}\n${sourceHashTag('a'.repeat(64))}\n\n# Summary\n`
+    expect(stripSourceHash(doubled)).toBe('# Summary\n')
+  })
+
+  it('removes a top stamp preceded by blank lines, as before', () => {
+    expect(stripSourceHash(`\n\n${sourceHashTag('a'.repeat(64))}\n\n# r`)).toBe('# r')
+  })
+
+  // The write runs on every summary on every `--stamp`: a stamp-shaped example in the
+  // summary's own prose (one summarising a doc about this format) is authored text.
+  it('leaves a stamp-shaped line below the top untouched, with or without a real top stamp', () => {
+    const prose = `# Format\n\nThe old stamp looked like:\n\n${sourceHashTag('c'.repeat(64))}\n`
+    expect(stripSourceHash(prose)).toBe(prose)
+    expect(stripSourceHash(`${sourceHashTag('a'.repeat(64))}\n\n${prose}`)).toBe(prose)
+  })
 })
 
 describe('classifySummary()', () => {
