@@ -215,7 +215,7 @@ describe('formatRefsReport()', () => {
 
   // Issue #133: one code-target drift used to sit six lines of doc-to-doc drift away
   // from being noticed, in a single undifferentiated list.
-  it('groups code targets (re-read) before doc targets (usually re-stamp), splitting a file across both', () => {
+  it('groups re-reads (code, or a doc its kind flags) before plain doc targets, a split file showing its kind once', () => {
     const ref = (target: string, anchor?: string) => ({
       ...(anchor === undefined ? {} : { anchor }),
       currentHash: 'def456ghijk',
@@ -228,19 +228,27 @@ describe('formatRefsReport()', () => {
       coverageExplicitlyDisabled: true,
       kindsConfigured: false,
       stale: [
-        { file: 'docs/guide.md', kindGuidance: [], refs: [ref('other.md'), ref('third.MD', 'usage')] },
-        { file: 'docs/architecture.md', kindGuidance: [], refs: [ref('intro.md'), ref('../src/cli.ts')] },
+        { file: 'docs/guide.md', kindGuidance: [], refs: [ref('other.md'), ref('third.MD', 'usage'), ref('x.mdx')] },
+        {
+          file: 'docs/architecture.md',
+          kindGuidance: ['Module map.'],
+          refs: [ref('intro.md'), ref('../src/cli.ts'), { ...ref('perf.md'), targetKindGuidance: ['Re-benchmark.'] }],
+        },
       ],
     })
-    expect(lines.slice(0, 10)).toStrictEqual([
-      '⚠️  4 possibly stale reference(s):',
-      'Code changed: re-read whether each claim about it still holds (1):',
+    expect(lines.slice(0, 14)).toStrictEqual([
+      '⚠️  6 possibly stale reference(s):',
+      'Re-read whether each claim still holds (code or other non-doc target, or a doc its kind flags) (2):',
       '  docs/architecture.md',
+      '    [kind] Module map.',
       '    ~ ../src/cli.ts (abc123de → def456gh)',
-      'Linked docs changed: usually a skim, then re-stamp (3):',
+      '    ~ perf.md (abc123de → def456gh)',
+      '      [target kind] Re-benchmark.',
+      'Linked docs changed: usually a skim, then re-stamp (4):',
       '  docs/guide.md',
       '    ~ other.md (abc123de → def456gh)',
       '    ~ third.MD#usage (abc123de → def456gh)',
+      '    ~ x.mdx (abc123de → def456gh)',
       '  docs/architecture.md',
       '    ~ intro.md (abc123de → def456gh)',
     ])
@@ -261,7 +269,7 @@ describe('formatRefsReport()', () => {
         },
       ],
     })
-    expect(lines.some((l) => l.startsWith('Code changed'))).toBeTruthy()
+    expect(lines.some((l) => l.startsWith('Re-read whether'))).toBeTruthy()
     expect(lines.some((l) => l.startsWith('Linked docs changed'))).toBeFalsy()
   })
 

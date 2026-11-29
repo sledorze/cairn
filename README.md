@@ -203,17 +203,17 @@ the citing doc's kind and, when the target is itself a `.md` file, the target's 
 
 ```
 ⚠️  1 possibly stale reference(s):
-Linked docs changed: usually a skim, then re-stamp (1):
+Re-read whether each claim still holds (code or other non-doc target, or a doc its kind flags) (1):
   docs/spec/checkout.md
     [kind] States a behavioral contract for checkout.
     ~ ../perf/budget.md (a1b2c3d4 → e5f6a7b8)
       [target kind] Perf-critical; re-benchmark before accepting drift.
 ```
 
-The report always lists changed code targets first, under "Code changed: re-read whether
-each claim about it still holds", apart from changed `.md` targets — a doc you link to
-having its own prose edited is usually a skim and a re-stamp; a code file a doc makes claims
-about changing is the case that needs a real re-read.
+The report lists the references that need a real re-read first — a changed code (or other
+non-doc) target, or a doc target whose kind carries guidance, as above — then, under "Linked
+docs changed: usually a skim, then re-stamp", changed `.md`/`.mdx`/`.markdown` targets with no
+such guidance, where the change is usually just that doc's own prose being edited.
 
 No new config surface — reuses `checks.coverage.kinds`' existing, already-mandatory field.
 Absent when `checks.coverage` isn't configured (the common case), same as every other

@@ -363,23 +363,31 @@ export interface RefsReportOptions {
   readonly refsStampCommand?: string
 }
 
-/** A `.md` target is another doc (its drift is usually its own prose being edited);
- * anything else is code or data a doc makes claims about. `target` never carries the
- * `#anchor` (that's `StaleRef.anchor`). */
-const isDocTarget = (ref: StaleRef): boolean => ref.target.toLowerCase().endsWith('.md')
+/** Whether a drifted ref can usually be settled by a skim and a re-stamp: its target is
+ * another doc (`.md`/`.mdx`/`.markdown` — its drift is usually its own prose being
+ * edited) AND no declared kind flags that doc as one whose changes matter. Anything
+ * else — code, config, data, or a doc whose kind carries guidance — needs a re-read.
+ * `target` never carries the `#anchor` (that's `StaleRef.anchor`). */
+const isSkimmable = (ref: StaleRef): boolean =>
+  /\.(?:md|mdx|markdown)$/iu.test(ref.target) && ref.targetKindGuidance.length === 0
 
 /** `stale` keeping only the refs `keep` accepts, dropping files left with none. */
 const staleWhere = (stale: readonly FileStaleRefs[], keep: (ref: StaleRef) => boolean): readonly FileStaleRefs[] =>
   stale.map((f) => ({ ...f, refs: f.refs.filter(keep) })).filter((f) => f.refs.length > 0)
 
-const pushStaleFiles = (lines: string[], stale: readonly FileStaleRefs[]): void => {
+/** `shownKinds`: files whose `[kind]` lines were already printed under an earlier
+ * section — a file split across both sections gets them once, under the first. */
+const pushStaleFiles = (lines: string[], stale: readonly FileStaleRefs[], shownKinds: Set<string>): void => {
   for (const { file, kindGuidance, refs } of stale) {
     lines.push(`  ${file}`)
-    // Shown once per matching kind, under the file — not per drifted ref,
-    // avoiding the spam a doc with several drifted refs would otherwise get
-    // from repeating the same paragraph per ref.
-    for (const guidance of kindGuidance) {
-      lines.push(`    [kind] ${guidance}`)
+    // Shown once per matching kind, under the file's first appearance — not per
+    // drifted ref or per section, avoiding the spam a doc with several drifted refs
+    // would otherwise get from repeating the same paragraph.
+    if (!shownKinds.has(file)) {
+      shownKinds.add(file)
+      for (const guidance of kindGuidance) {
+        lines.push(`    [kind] ${guidance}`)
+      }
     }
     for (const ref of refs) {
       const anchorSuffix = ref.anchor !== undefined ? `#${ref.anchor}` : ''
@@ -417,31 +425,32 @@ export const formatRefsReport = (result: RefsCheckResult, options: RefsReportOpt
       fr: `⚠️  ${total} référence(s) possiblement obsolète(s) :`,
     }),
   )
-  // Issue #133: a changed CODE target means the citing doc's claim about it must be
-  // re-read; a changed DOC target is usually just that doc's own prose being edited.
+  // Issue #133: a changed code target means the citing doc's claim about it must be
+  // re-read; a changed doc target is usually just that doc's own prose being edited.
   // One undifferentiated list buried the first among the second, so the honest
-  // response to the batch collapsed into re-stamping all of it. Code first.
+  // response to the batch collapsed into re-stamping all of it. Re-reads first.
   const sections = [
     {
       heading: pick(locale, {
-        en: 'Code changed: re-read whether each claim about it still holds',
-        fr: 'Code modifié : relisez si chaque affirmation à son sujet tient toujours',
+        en: 'Re-read whether each claim still holds (code or other non-doc target, or a doc its kind flags)',
+        fr: 'Relisez si chaque affirmation tient toujours (code ou autre cible non-doc, ou doc signalé par son type)',
       }),
-      stale: staleWhere(result.stale, (ref) => !isDocTarget(ref)),
+      stale: staleWhere(result.stale, (ref) => !isSkimmable(ref)),
     },
     {
       heading: pick(locale, {
         en: 'Linked docs changed: usually a skim, then re-stamp',
-        fr: 'Documents liés modifiés : en général un survol, puis re-tamponner',
+        fr: 'Documents liés modifiés : en général un survol, puis re-tamponnez',
       }),
-      stale: staleWhere(result.stale, isDocTarget),
+      stale: staleWhere(result.stale, isSkimmable),
     },
   ]
+  const shownKinds = new Set<string>()
   for (const section of sections) {
     const count = section.stale.reduce((n, f) => n + f.refs.length, 0)
     if (count > 0) {
       lines.push(`${section.heading} (${count}):`)
-      pushStaleFiles(lines, section.stale)
+      pushStaleFiles(lines, section.stale, shownKinds)
     }
   }
   // Adversarial review finding: unlike the stale-summaries path (cli.ts's own
