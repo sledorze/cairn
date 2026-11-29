@@ -80,7 +80,18 @@ export const isSafelyWithinBase = (
       return false
     }
     const real = yield* dfs.realPath(candidate)
-    return real !== null && isWithinBase(real, base)
+    if (real === null) {
+      return false
+    }
+    if (isWithinBase(real, base)) {
+      return true
+    }
+    // Real vs REAL base: `base` itself may be reached through a symlink (macOS
+    // `/var` -> `/private/var`), and then every in-base candidate's real path sits
+    // outside the un-resolved `base` string. Resolved only on this slow path, so the
+    // common case (a CLI `base` from `process.cwd()`, already resolved) pays nothing.
+    const realBase = yield* dfs.realPath(base)
+    return realBase !== null && realBase !== base && isWithinBase(real, realBase)
   })
 
 /**
@@ -309,9 +320,21 @@ export const DocsFsLive = Layer.effect(
                 if (info.type !== 'Directory' && info.type !== 'File') {
                   return Effect.succeed<readonly string[]>([])
                 }
+                // Real path vs REAL root: a root reached through a symlink
+                // (macOS `/var` -> `/private/var`, a symlinked root) would
+                // otherwise exclude every in-root symlink as "outside every
+                // root". Roots are resolved only when the plain check fails, on
+                // this already-rare symlink entry, never on the hot path.
+                const withinRealRoots = (real: string): Effect.Effect<boolean> =>
+                  roots.some((r) => isWithinBase(real, r))
+                    ? Effect.succeed(true)
+                    : Effect.all(roots.map((r) => fs.realPath(r).pipe(Effect.catch(() => Effect.succeed(r))))).pipe(
+                        Effect.map((resolved) => resolved.some((r) => isWithinBase(real, r))),
+                      )
                 return fs.realPath(abs).pipe(
-                  Effect.flatMap((real) => {
-                    if (!roots.some((r) => isWithinBase(real, r))) {
+                  Effect.flatMap(withinRealRoots),
+                  Effect.flatMap((within) => {
+                    if (!within) {
                       return Effect.succeed<readonly string[]>([])
                     }
                     return info.type === 'Directory' ? recurseIntoDir() : Effect.succeed([abs])

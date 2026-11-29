@@ -73,7 +73,7 @@ export default defineConfig({
         // ratio shift with no coverage lost: every real branch this
         // rewrite touches (the mixed file/directory glob-segment case
         // included) has its own real-filesystem test.
-        functions: 99.07,
+        functions: 99.08,
         lines: 99.56,
         statements: 99.41,
       },

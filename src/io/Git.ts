@@ -9,7 +9,7 @@ import * as nodePath from 'node:path'
 import { Context, Data, Effect, FileSystem, Layer, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
-import { toPosix } from '../core/paths.ts'
+import { isWithinBase, toPosix } from '../core/paths.ts'
 import { scrubbedGitEnv } from './gitEnv.ts'
 
 /**
@@ -386,9 +386,34 @@ export const GitFsLive = Layer.effect(
               const withReal = yield* Effect.all(
                 paths.map((p) => realpathOrSelf(p).pipe(Effect.map((real) => [p, toPosix(real)] as const))),
               )
-              return withReal
-                .filter(([, pReal]) => pReal !== baseReal && !baseReal.startsWith(`${pReal}/`))
-                .map(([p]) => p)
+              // Re-spelled relative to `base` as GIVEN, not git's realpath form:
+              // `cli.ts` turns each dir into an ignore glob matched against doc
+              // paths in `base`'s own spelling, so a `base` reached through a
+              // symlink (macOS `/var` -> `/private/var`, a symlinked checkout)
+              // would otherwise get `/private/var/...` globs that never match
+              // its `/var/...` files — scanning the nested worktree anyway.
+              // Spelled from the deepest ANCESTOR of `base` (as given) whose real path
+              // contains the worktree — `base` itself for a nested one, a shared parent
+              // for a sibling. Joining `../` segments onto `base` instead would be wrong
+              // once the symlink sits between them (`link/repo` + `../wt` != `wt`). No
+              // such ancestor (another drive) keeps git's own spelling.
+              const respell = (p: string, pReal: string): Effect.Effect<string> =>
+                Effect.gen(function* () {
+                  let dir = toPosix(base)
+                  let dirReal = toPosix(yield* realpathOrSelf(dir))
+                  while (!isWithinBase(pReal, dirReal) && nodePath.dirname(dir) !== dir) {
+                    dir = toPosix(nodePath.dirname(dir))
+                    dirReal = toPosix(yield* realpathOrSelf(dir))
+                  }
+                  return isWithinBase(pReal, dirReal)
+                    ? toPosix(nodePath.join(dir, nodePath.relative(dirReal, pReal)))
+                    : p
+                })
+              return yield* Effect.all(
+                withReal
+                  .filter(([, pReal]) => pReal !== baseReal && !baseReal.startsWith(`${pReal}/`))
+                  .map(([p, pReal]) => respell(p, pReal)),
+              )
             }),
           ),
         ),
