@@ -33,6 +33,10 @@ const repo = (baseVersion: string, headVersion: string, extra = '', headName = '
     const root = yield* tempDir('check-published-')
     fs.writeFileSync(path.join(root, 'package.json'), pkg(baseVersion, extra))
     runGit(root, 'init', '-q', '-b', 'main')
+    // testGit's env hides every global git config, so a fixture needs its own
+    // identity (a CI runner has no fallback author; a dev machine may).
+    runGit(root, 'config', 'user.email', 'test@example.com')
+    runGit(root, 'config', 'user.name', 'Test')
     runGit(root, 'add', '-A')
     runGit(root, 'commit', '-q', '-m', 'init')
     runGit(root, 'checkout', '-q', '-b', 'feature')
