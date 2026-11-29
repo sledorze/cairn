@@ -1,7 +1,7 @@
 {
   "refs": [
     {
-      "hash": "96cb734e0c464233e663f02422d448cdd437807cc60f095f45ecd97f3357322c",
+      "hash": "6a5464297c9bdde0133dcdce7d3a40292785c31dd9693ebe47bfc149539849cb",
       "target": "../src/core/summaries/DocSummaries.ts"
     },
     {
@@ -9,7 +9,7 @@
       "target": "../src/core/summaries/StampStore.ts"
     },
     {
-      "hash": "8d6b6fba2df9f136bb630f8e80a9beafa18e09c0017601dbe8de8130bc0ce897",
+      "hash": "9fc3559c428ccdbd0f960799867f726091369038ae67c8ecc86e7591a0f32859",
       "target": "../src/core/summaries/SummaryTree.ts"
     },
     {
@@ -121,7 +121,7 @@
       "target": "../src/program/links/CheckLinks.ts"
     },
     {
-      "hash": "d126a84116d9ea0d7ad9c51eae081c340f80b10e8c34867d3cb889d5a762fc07",
+      "hash": "161d5e2660d97a9f979686d5e6efe41d2937553729cd9dec63b1654cc5b9df27",
       "target": "../src/program/links/CheckRefs.ts"
     },
     {

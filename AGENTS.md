@@ -162,7 +162,10 @@ that the diff looks mechanically correct:
   fixed only after this version had already been bumped), and the next successful publish
   jumped straight to `0.13.0` without anyone noticing the gap. Confirm
   `npm view <pkg> version` (or the triggered run's own conclusion) before considering this
-  merge done, not just that GitHub shows it merged.
+  merge done, not just that GitHub shows it merged. It recurred with `0.15.0` (expired
+  `NPM_TOKEN`), so `scripts/check-published-before-bump.sh` now refuses a bump over an
+  unpublished version — in release.yml (no new Version Packages PR) and in CI's
+  `changeset-check`. An admin merge bypasses required checks, so still confirm.
 
 # `--refs` is enforced here, not just available
 
