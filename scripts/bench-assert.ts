@@ -23,7 +23,7 @@ import * as fs from 'node:fs'
 // `undefined`, produce `NaN`, and `NaN > threshold` is `false` in JS — treating the
 // single worst possible outcome (a crash) as "not a regression." See `crashed` below.
 interface VitestBenchmark {
-  readonly mean?: number
+  readonly mean?: number | undefined
   readonly name: string
 }
 

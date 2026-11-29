@@ -76,13 +76,13 @@ git worktree add --detach --quiet "$WORKTREE_DIR" "$MERGE_BASE"
 (
   cd "$WORKTREE_DIR"
   pnpm install --frozen-lockfile --silent
-  pnpm exec vitest bench --run --outputJson "$TMP_DIR/before.json" >/dev/null
+  "$HEAD_DIR/scripts/bench-run.sh" "$TMP_DIR/before.json" "$HEAD_DIR"
   pnpm build >/dev/null
   pnpm exec tsx "$HEAD_DIR/scripts/bench-cli-startup.ts" "$TMP_DIR/before.json" >/dev/null
   pnpm exec tsx "$HEAD_DIR/scripts/bench-cli-check.ts" "$TMP_DIR/before.json" >/dev/null
 )
 
-pnpm exec vitest bench --run --outputJson "$TMP_DIR/after.json" >/dev/null
+"$HEAD_DIR/scripts/bench-run.sh" "$TMP_DIR/after.json" "$HEAD_DIR"
 pnpm build >/dev/null
 pnpm exec tsx scripts/bench-cli-startup.ts "$TMP_DIR/after.json" >/dev/null
 pnpm exec tsx scripts/bench-cli-check.ts "$TMP_DIR/after.json" >/dev/null
