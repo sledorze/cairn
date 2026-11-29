@@ -363,6 +363,39 @@ export interface RefsReportOptions {
   readonly refsStampCommand?: string
 }
 
+/** A `.md` target is another doc (its drift is usually its own prose being edited);
+ * anything else is code or data a doc makes claims about. `target` never carries the
+ * `#anchor` (that's `StaleRef.anchor`). */
+const isDocTarget = (ref: StaleRef): boolean => ref.target.toLowerCase().endsWith('.md')
+
+/** `stale` keeping only the refs `keep` accepts, dropping files left with none. */
+const staleWhere = (stale: readonly FileStaleRefs[], keep: (ref: StaleRef) => boolean): readonly FileStaleRefs[] =>
+  stale.map((f) => ({ ...f, refs: f.refs.filter(keep) })).filter((f) => f.refs.length > 0)
+
+const pushStaleFiles = (lines: string[], stale: readonly FileStaleRefs[]): void => {
+  for (const { file, kindGuidance, refs } of stale) {
+    lines.push(`  ${file}`)
+    // Shown once per matching kind, under the file — not per drifted ref,
+    // avoiding the spam a doc with several drifted refs would otherwise get
+    // from repeating the same paragraph per ref.
+    for (const guidance of kindGuidance) {
+      lines.push(`    [kind] ${guidance}`)
+    }
+    for (const ref of refs) {
+      const anchorSuffix = ref.anchor !== undefined ? `#${ref.anchor}` : ''
+      lines.push(
+        `    ~ ${ref.target}${anchorSuffix} (${ref.recordedHash.slice(0, 8)} → ${ref.currentHash.slice(0, 8)})`,
+      )
+      // Per-ref, not per-file (unlike the citing doc's own kindGuidance
+      // above) — different refs in the same file can point at .md targets
+      // of different kinds.
+      for (const guidance of ref.targetKindGuidance) {
+        lines.push(`      [target kind] ${guidance}`)
+      }
+    }
+  }
+}
+
 /** Human-readable report lines (pure, so it can be unit-tested). */
 export const formatRefsReport = (result: RefsCheckResult, options: RefsReportOptions = {}): string[] => {
   const locale = options.locale ?? 'en'
@@ -384,25 +417,31 @@ export const formatRefsReport = (result: RefsCheckResult, options: RefsReportOpt
       fr: `⚠️  ${total} référence(s) possiblement obsolète(s) :`,
     }),
   )
-  for (const { file, kindGuidance, refs } of result.stale) {
-    lines.push(`  ${file}`)
-    // Shown once per matching kind, under the file — not per drifted ref,
-    // avoiding the spam a doc with several drifted refs would otherwise get
-    // from repeating the same paragraph per ref.
-    for (const guidance of kindGuidance) {
-      lines.push(`    [kind] ${guidance}`)
-    }
-    for (const ref of refs) {
-      const anchorSuffix = ref.anchor !== undefined ? `#${ref.anchor}` : ''
-      lines.push(
-        `    ~ ${ref.target}${anchorSuffix} (${ref.recordedHash.slice(0, 8)} → ${ref.currentHash.slice(0, 8)})`,
-      )
-      // Per-ref, not per-file (unlike the citing doc's own kindGuidance
-      // above) — different refs in the same file can point at .md targets
-      // of different kinds.
-      for (const guidance of ref.targetKindGuidance) {
-        lines.push(`      [target kind] ${guidance}`)
-      }
+  // Issue #133: a changed CODE target means the citing doc's claim about it must be
+  // re-read; a changed DOC target is usually just that doc's own prose being edited.
+  // One undifferentiated list buried the first among the second, so the honest
+  // response to the batch collapsed into re-stamping all of it. Code first.
+  const sections = [
+    {
+      heading: pick(locale, {
+        en: 'Code changed: re-read whether each claim about it still holds',
+        fr: 'Code modifié : relisez si chaque affirmation à son sujet tient toujours',
+      }),
+      stale: staleWhere(result.stale, (ref) => !isDocTarget(ref)),
+    },
+    {
+      heading: pick(locale, {
+        en: 'Linked docs changed: usually a skim, then re-stamp',
+        fr: 'Documents liés modifiés : en général un survol, puis re-tamponner',
+      }),
+      stale: staleWhere(result.stale, isDocTarget),
+    },
+  ]
+  for (const section of sections) {
+    const count = section.stale.reduce((n, f) => n + f.refs.length, 0)
+    if (count > 0) {
+      lines.push(`${section.heading} (${count}):`)
+      pushStaleFiles(lines, section.stale)
     }
   }
   // Adversarial review finding: unlike the stale-summaries path (cli.ts's own

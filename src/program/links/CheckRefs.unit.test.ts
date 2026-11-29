@@ -213,6 +213,58 @@ describe('formatRefsReport()', () => {
     expect(lines).toContain('    ~ ../src/x.ts (abc123de → def456gh)')
   })
 
+  // Issue #133: one code-target drift used to sit six lines of doc-to-doc drift away
+  // from being noticed, in a single undifferentiated list.
+  it('groups code targets (re-read) before doc targets (usually re-stamp), splitting a file across both', () => {
+    const ref = (target: string, anchor?: string) => ({
+      ...(anchor === undefined ? {} : { anchor }),
+      currentHash: 'def456ghijk',
+      recordedHash: 'abc123defgh',
+      target,
+      targetKindGuidance: [],
+    })
+    const lines = formatRefsReport({
+      checked: 2,
+      coverageExplicitlyDisabled: true,
+      kindsConfigured: false,
+      stale: [
+        { file: 'docs/guide.md', kindGuidance: [], refs: [ref('other.md'), ref('third.MD', 'usage')] },
+        { file: 'docs/architecture.md', kindGuidance: [], refs: [ref('intro.md'), ref('../src/cli.ts')] },
+      ],
+    })
+    expect(lines.slice(0, 10)).toStrictEqual([
+      '⚠️  4 possibly stale reference(s):',
+      'Code changed: re-read whether each claim about it still holds (1):',
+      '  docs/architecture.md',
+      '    ~ ../src/cli.ts (abc123de → def456gh)',
+      'Linked docs changed: usually a skim, then re-stamp (3):',
+      '  docs/guide.md',
+      '    ~ other.md (abc123de → def456gh)',
+      '    ~ third.MD#usage (abc123de → def456gh)',
+      '  docs/architecture.md',
+      '    ~ intro.md (abc123de → def456gh)',
+    ])
+  })
+
+  it('omits a section with nothing in it', () => {
+    const lines = formatRefsReport({
+      checked: 1,
+      coverageExplicitlyDisabled: true,
+      kindsConfigured: false,
+      stale: [
+        {
+          file: 'docs/index.md',
+          kindGuidance: [],
+          refs: [
+            { currentHash: 'def456ghijk', recordedHash: 'abc123defgh', target: '../src/x.ts', targetKindGuidance: [] },
+          ],
+        },
+      ],
+    })
+    expect(lines.some((l) => l.startsWith('Code changed'))).toBeTruthy()
+    expect(lines.some((l) => l.startsWith('Linked docs changed'))).toBeFalsy()
+  })
+
   // Adversarial review finding: the hash-diff list alone never told a
   // contributor HOW to fix it, unlike cli.ts's own `--explain` tip for
   // stale summaries — this closes that gap.
