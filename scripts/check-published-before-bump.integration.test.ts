@@ -168,13 +168,22 @@ it.effect('looks up the BASE name when a PR renames and bumps the package', () =
 
 /** A repo checked out at `version` with `changesets` pending under `.changeset/`
  * (plus the README changesets itself keeps there, which never counts). */
-const releaseRepo = (version: string, changesets: readonly string[]) =>
+const BUMP = "---\n'@scope/pkg': patch\n---\n\nfix\n"
+
+const releaseRepo = (
+  version: string,
+  changesets: readonly string[],
+  extraFiles: Readonly<Record<string, string>> = {},
+) =>
   Effect.gen(function* () {
     const root = yield* tempDir('check-published-release-')
     fs.mkdirSync(path.join(root, '.changeset'))
     fs.writeFileSync(path.join(root, '.changeset', 'README.md'), '# Changesets\n')
     for (const name of changesets) {
-      fs.writeFileSync(path.join(root, '.changeset', name), "---\n'@scope/pkg': patch\n---\n\nfix\n")
+      fs.writeFileSync(path.join(root, '.changeset', name), BUMP)
+    }
+    for (const [name, content] of Object.entries(extraFiles)) {
+      fs.writeFileSync(path.join(root, '.changeset', name), content)
     }
     fs.writeFileSync(path.join(root, 'package.json'), pkg(version, ''))
     runGit(root, 'init', '-q', '-b', 'main')
@@ -211,5 +220,36 @@ it.effect('--pending-changesets: never blocks a publish run (no changeset pendin
     expect(result.code).toBe(0)
     expect(result.output).toContain('publishes, not bumps')
     expect(npm.calls()).toStrictEqual([])
+  }),
+)
+
+// Each of these is a run changesets/action would PUBLISH on (no changeset it would
+// version), so blocking it would block exactly the publish that rescues the version.
+it.effect('--pending-changesets: ignores what changesets ignores, empty changesets, and pre-mode-consumed ones', () =>
+  Effect.gen(function* () {
+    const npm = yield* stubNpm('registry')
+    const root = yield* releaseRepo('0.15.0', [], {
+      '.hidden.md': BUMP,
+      'AGENTS.md': BUMP,
+      'CLAUDE.md': BUMP,
+      'GEMINI.md': BUMP,
+      'consumed.md': BUMP,
+      'empty.md': '---\n---\n\nnot a release\n',
+      'pre.json': '{ "mode": "pre", "tag": "rc", "changesets": ["consumed"] }\n',
+      'readme.md': BUMP,
+    })
+    const result = run(root, npm.bin, '--pending-changesets')
+    expect(result.output).toContain('no pending non-empty changeset')
+    expect(result.code).toBe(0)
+    expect(npm.calls()).toStrictEqual([])
+  }),
+)
+
+it.effect('--pending-changesets: still counts a real changeset next to an empty one', () =>
+  Effect.gen(function* () {
+    const root = yield* releaseRepo('0.15.0', ['real.md'], { 'empty.md': '---\n---\n' })
+    const result = run(root, (yield* stubNpm('registry')).bin, '--pending-changesets')
+    expect(result.code).toBe(1)
+    expect(result.output).toContain('1 pending changeset(s)')
   }),
 )

@@ -17,8 +17,8 @@
 #     the bot's Version Packages PR gets no CI until someone closes and reopens it
 #     (release.yml's GITHUB_TOKEN note), hence the second layer.
 #   check-published-before-bump.sh --pending-changesets
-#     release.yml, before changesets/action: if any changeset is pending (so the
-#     action is about to open or update a Version Packages PR), the CURRENT version
+#     release.yml, before changesets/action: if a non-empty changeset is pending (so
+#     the action is about to open or update a Version Packages PR), the CURRENT version
 #     must be on npm — so the bump PR is never even written while it would strand X.
 #     With nothing pending the action publishes instead, and this never blocks that.
 #
@@ -59,6 +59,26 @@ is_published() {
   return 1
 }
 
+# How many changesets would make changesets/action open a Version Packages PR rather
+# than publish: files `@changesets/read` reads (it skips README.md in any case,
+# AGENTS.md, CLAUDE.md, GEMINI.md and dotfiles), minus empty ones (`--empty`: no
+# package in the frontmatter — the action neither versions nor publishes for those),
+# minus those pre mode's pre.json already consumed.
+pending_changesets() {
+  node -e '
+    const fs = require("fs"), dir = ".changeset"
+    if (!fs.existsSync(dir)) { console.log(0); process.exit(0) }
+    let consumed = []
+    try { consumed = JSON.parse(fs.readFileSync(dir + "/pre.json", "utf8")).changesets ?? [] } catch {}
+    const skip = (f) => f.startsWith(".") || /^readme\.md$/i.test(f) || ["AGENTS.md", "CLAUDE.md", "GEMINI.md"].includes(f)
+    const bumps = (text) => {
+      const m = /^---\r?\n([\s\S]*?)\r?\n?---/.exec(text)
+      return m !== null && m[1].split(/\r?\n/).some((l) => l.trim() !== "")
+    }
+    console.log(fs.readdirSync(dir).filter((f) => f.endsWith(".md") && !skip(f) && !consumed.includes(f.slice(0, -3)))
+      .filter((f) => bumps(fs.readFileSync(dir + "/" + f, "utf8"))).length)'
+}
+
 refuse() { # $1 = name, $2 = unpublished version, $3 = what would strand it
   echo "$SELF: $3,"
   echo "but $1@$2 is not on npm (or npm could not be reached):"
@@ -68,14 +88,15 @@ refuse() { # $1 = name, $2 = unpublished version, $3 = what would strand it
   echo "publishes the version package.json currently says). Publish $2 first: fix the"
   echo "cause (e.g. renew NPM_TOKEN), re-run the Release workflow run that failed for it"
   echo "(\`gh run rerun <id>\` — a re-run uses that run's original commit), then re-run"
-  echo "this check."
+  echo "this check. A run too old to re-run: publish by hand from the commit that set"
+  echo "package.json to $2 (\`pnpm build && npm publish\`), then push its v$2 tag."
   exit 1
 }
 
 if [ "$MODE" = "--pending-changesets" ]; then
-  PENDING="$(find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' 2>/dev/null | sort)"
-  if [ -z "$PENDING" ]; then
-    echo "$SELF: no pending changeset (this run publishes, not bumps) — skipping."
+  PENDING="$(pending_changesets)"
+  if [ "$PENDING" = "0" ]; then
+    echo "$SELF: no pending non-empty changeset (this run publishes, not bumps) — skipping."
     exit 0
   fi
   NAME="$(field name <package.json)"
@@ -88,7 +109,7 @@ if [ "$MODE" = "--pending-changesets" ]; then
     echo "$SELF: $NAME@$VERSION is on npm; OK to open a Version Packages PR."
     exit 0
   fi
-  refuse "$NAME" "$VERSION" "$(echo "$PENDING" | wc -l | tr -d ' ') pending changeset(s) would open a Version Packages PR bumping $NAME past $VERSION"
+  refuse "$NAME" "$VERSION" "$PENDING pending changeset(s) would open a Version Packages PR bumping $NAME past $VERSION"
 fi
 
 BASE_REF="$MODE"
