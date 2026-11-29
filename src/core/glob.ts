@@ -40,7 +40,7 @@ const compile = (pattern: string): RegExp => {
     } else if (c === '?') {
       re += '[^/]'
     } else {
-      re += (c ?? '').replace(SPECIAL, '\\$&')
+      re += (c ?? '').replaceAll(SPECIAL, '\\$&')
     }
   }
   return new RegExp(`^${re}$`)
