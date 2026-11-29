@@ -798,22 +798,24 @@ lines keep them out of the way:
 .cairn/** linguist-generated=true
 ```
 
-**A merge conflict in a `.cairn/` file: don't hand-merge the hashes.** Neither side's hash
-describes the merged tree. Take either side, then review the summaries the conflict belongs
-to against BOTH sides' doc changes. Then run your stamp command and `cairn check`:
+**A merge conflict in a `.cairn/` file: don't hand-merge the hashes, regenerate them.**
+Neither side's hash describes the merged tree, and a stamp rewrites every sidecar anyway,
+conflicted or not, so there's no side to pick:
 
-```sh
-git checkout --theirs .cairn/   # or --ours — either; the next stamp overwrites it
-# …review the affected summaries, then:
-npx cairn check --summaries-only --stamp
-npx cairn check
-git add .cairn/                 # marks the conflict resolved; finish the merge or rebase
-```
-
-Picking a side can't pass silently: until you re-stamp, `cairn check` reports the affected
-summary as stale, because the hash you kept doesn't match the merged content. The step that
-needs care is the review. A re-stamp affirms whatever the summaries currently say, so read
-them first.
+1. Resolve any conflicts in the docs and summaries themselves (`.md` files) by hand, like any
+   other prose, and `git add` them.
+2. Review each summary the conflict touched against BOTH sides' doc changes, and fix its
+   text. This is the step nothing can check for you: a sidecar hashes a summary's _inputs_
+   (its source doc, or its children), never the summary's own text. A summary that still
+   describes only one side can be stamped green, and a bad resolution can even pass
+   `cairn check` without a re-stamp, when the merged inputs happen to match one side's.
+3. Run your stamp command, `stampCommand` in `.cairnrc.json` (by default
+   `cairn check --summaries-only --stamp`; keep any formatter step it runs first). If you
+   track references, run `cairn check --refs --stamp` too (`refsStampCommand`) — plain `cairn check` never
+   reads `.cairn/refs/**`. If a doc was deleted on either side, run `cairn check --prune` for
+   any sidecar it left behind.
+4. Run `cairn check`, then `git add .cairn/` (it stages rewritten and deleted sidecars alike),
+   and finish the merge or rebase.
 
 ## Credits
 
