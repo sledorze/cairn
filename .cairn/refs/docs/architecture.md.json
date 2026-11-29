@@ -89,11 +89,11 @@
       "target": "../src/core/Config.ts"
     },
     {
-      "hash": "dd3f938ee16a56d75e161a800edc4228f3e5972fe541dcb6638517aafd93c681",
+      "hash": "7a6c5a0cca793bfc8ac9c7e1b9935f53e040f1d168815388ee759f7b42f0e624",
       "target": "../src/io/DocsFs.ts"
     },
     {
-      "hash": "7f90dd631a4df699857101b044b59224aeaade6988f596d4df8fa01f82e0dc25",
+      "hash": "c973d641048cc39266206b36e9dd5098a1d3172bba446673bdf6ff6731f179c3",
       "target": "../src/io/Git.ts"
     },
     {
@@ -161,7 +161,7 @@
       "target": "../src/core/VersionNotice.ts"
     },
     {
-      "hash": "20a76c98c941cdc5e735a6df1b36ebcb5e15a16eef6fa8fea82b9b1e19830435",
+      "hash": "bdba2aea5c3550bdc7c9b344a3501d96fb9033817db93c2512ac15798e045371",
       "target": "../src/config.ts"
     },
     {

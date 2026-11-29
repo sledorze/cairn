@@ -1,7 +1,7 @@
 {
   "refs": [
     {
-      "hash": "9f1231bcbe9c8dd767fc9b78468d69f9395762763084489026f8cd68c407ef8e",
+      "hash": "b895b8f4aa7d073d7d3410e51b58ea35e73171de3fa07da4673abbd6287f2286",
       "target": "../../../vitest.config.ts"
     }
   ]

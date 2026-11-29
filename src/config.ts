@@ -256,6 +256,12 @@ const assertNoRootEscape = (
       return
     }
     const fs = yield* FileSystem.FileSystem
+    // Compare real path against real path: `cwd` itself may be reached through a
+    // symlink (macOS's `/var` -> `/private/var` and `/tmp` -> `/private/tmp`, or a
+    // symlinked checkout), and then every root's realpath sits outside the
+    // un-resolved `cwd` string, a false "escape" on a plain, non-symlinked root.
+    // Falls back to `cwd` as given if it can't be resolved.
+    const realCwd = yield* fs.realPath(cwd).pipe(Effect.catch(() => Effect.succeed(cwd)))
     for (const dir of dirs) {
       // A `null` real path (unresolvable) is already excluded by `isDir`'s
       // own existence check above — nothing new to report here.
@@ -263,7 +269,7 @@ const assertNoRootEscape = (
       if (real === null) {
         continue
       }
-      if (!isWithinBase(toPosix(real), toPosix(cwd))) {
+      if (!isWithinBase(toPosix(real), toPosix(realCwd))) {
         yield* Effect.fail(
           new Error(
             `cairn: root "${pattern}" resolves to "${toPosix(dir)}", a symlink pointing OUTSIDE the project directory (real location: "${toPosix(real)}"). This pattern can only legitimately resolve under "${toPosix(cwd)}" — either the directory was replaced by a symlink, or (if this is intentional) express it with a "../" or absolute path instead, which cairn already allows to resolve outside the project.`,

@@ -66,7 +66,8 @@ describe('isSafelyWithinBase()', () => {
   })
 
   it('is false for a path lexically in-base whose REAL (resolved) path escapes base — the symlink-escape case', async () => {
-    const dfs = { realPath: () => Effect.succeed('/etc/secret') }
+    // Only the link resolves elsewhere; `base` itself resolves to itself.
+    const dfs = { realPath: (p: string) => Effect.succeed(p === '/r/docs/escape-link' ? '/etc/secret' : p) }
     const result = await Effect.runPromise(isSafelyWithinBase(dfs, '/r/docs/escape-link', '/r'))
     expect(result).toBeFalsy()
   })

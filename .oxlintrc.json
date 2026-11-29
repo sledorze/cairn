@@ -114,6 +114,8 @@
       "files": [
         "src/io/Git.integration.test.ts",
         "src/io/Git.unit.test.ts",
+        "src/io/DocsFs.symlinkedBase.unit.test.ts",
+        "src/symlinkedProject.integration.test.ts",
         "src/devTools/BenchCliCheck.integration.test.ts",
         "src/devTools/BenchReport.unit.test.ts",
         "scripts/bench-normalize.unit.test.ts",

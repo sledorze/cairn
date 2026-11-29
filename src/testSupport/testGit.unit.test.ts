@@ -47,13 +47,31 @@ describe('runGit() config isolation (regression)', () => {
     expect(controlAuthor).toContain('AmbientLeakedUser')
 
     // The real assertion: runGit(), with the SAME ambient HOME set, must not pick up
-    // that identity — no local user.name/email is set here, deliberately, so isolation
-    // failing would surface as either the ambient identity or a hard "identity unknown"
-    // failure, never a silent success with the wrong author.
+    // that identity. No local user.name/email is set here, deliberately. With config
+    // isolated, git then either refuses ("Author identity unknown", typical on Linux CI)
+    // or auto-detects one from the OS account + a fully-qualified hostname (typical on
+    // macOS, e.g. `name <user@host.local>`). Both prove isolation; only the ambient
+    // identity appearing would mean config leaked. Asserting the refusal alone made this
+    // test fail on every such macOS machine despite isolation working.
     const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gitconfig-leak-fixture-'))
     runGit(fixtureRoot, 'init', '-q')
+    // Direct proof, independent of git's identity auto-detection: under runGit() no
+    // config layer supplies user.name at all (`git config --get` exits 1 when unset).
+    expect(() => runGit(fixtureRoot, 'config', '--get', 'user.name')).toThrow(/Command failed/u)
     fs.writeFileSync(path.join(fixtureRoot, 'b.txt'), 'b')
     runGit(fixtureRoot, 'add', 'b.txt')
-    expect(() => runGit(fixtureRoot, 'commit', '-q', '-m', 'fixture')).toThrow('Author identity unknown')
+    // One unconditional assertion over both outcomes: refused with git's own
+    // "identity unknown" error, or committed under an author that is NOT the ambient one.
+    const commitOutcome = ((): string => {
+      try {
+        runGit(fixtureRoot, 'commit', '-q', '-m', 'fixture')
+      } catch (error) {
+        return `refused: ${String(error)}`
+      }
+      return `committed as: ${runGit(fixtureRoot, 'log', '-1', '--format=%an <%ae>')}`
+    })()
+    expect(commitOutcome).toMatch(
+      /^(?:refused: [\s\S]*Author identity unknown|committed as: (?![\s\S]*(?:AmbientLeakedUser|ambient@example\.com)))/u,
+    )
   })
 })
